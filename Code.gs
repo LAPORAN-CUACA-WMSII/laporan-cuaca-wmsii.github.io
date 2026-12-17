@@ -6,7 +6,7 @@
 const SH_DATA = 'Data', SH_SET = 'Pengaturan', SH_HARIAN = 'Cuaca Harian', SH_DETAIL = 'Detail Periode';
 const KOND = ['Cerah', 'Berawan', 'Gerimis', 'Hujan Ringan', 'Hujan'];
 const RAIN = ['Gerimis', 'Hujan Ringan', 'Hujan'];
-const HEAD = ['Waktu kirim', 'Tanggal', 'Kondisi', 'Mulai', 'Selesai', 'Segmen', 'Lokasi', 'Nama', 'Teks suara', 'Catatan', 'Metode', 'Foto', 'ID'];
+const HEAD = ['Waktu kirim', 'Tanggal', 'Kondisi', 'Mulai', 'Selesai', 'Segmen', 'Lokasi', 'Nama', 'Teks suara', 'Catatan', 'Metode', 'Foto', 'ID', 'Koordinat'];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const WM = 'Program Create By Ramdan · Business/Collab : 0821-2096-4478';
 
@@ -79,7 +79,8 @@ function kirim(p) {
     const out = rows.map((r, i) => [
       waktu, r.tanggal, r.kondisi, potong(r.mulai, 5), potong(r.selesai, 5),
       potong(p.segmen, 80).trim(), potong(p.lokasi, 80).trim(), potong(p.nama, 80).trim(),
-      teks, potong(p.catatan, 500).trim(), teks ? 'suara' : 'ketik', fotoUrl, (kid || Utilities.getUuid()) + '-' + i
+      teks, potong(p.catatan, 500).trim(), teks ? 'suara' : 'ketik', fotoUrl, (kid || Utilities.getUuid()) + '-' + i,
+      /^-?\d{1,3}\.\d+,-?\d{1,3}\.\d+$/.test(String(p.koordinat || '')) ? String(p.koordinat) : ''
     ]);
     const rg = sh.getRange(sh.getLastRow() + 1, 1, out.length, HEAD.length);
     rg.setNumberFormat('@');
@@ -103,7 +104,8 @@ function kirimanHariIni(nama, tanggal) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Laporan Cuaca')
     .addItem('1. Siapkan sheet (sekali saja)', 'setup')
-    .addItem('2. Buat Cuaca Harian & download Excel…', 'buatCuacaHarian')
+    .addItem('2. Buat Cuaca Harian (untuk program Laporan Harian)…', 'buatCuacaHarian')
+    .addItem('3. Buat Laporan Cuaca Bulanan (grid jam)…', 'buatCuacaBulanan')
     .addToUi();
 }
 
@@ -119,6 +121,7 @@ function setup() {
     st.getRange('A1:A4').setFontWeight('bold');
     st.setColumnWidth(1, 260); st.setColumnWidth(2, 320);
   }
+  setLaporan_();
   folderFoto_();
   SpreadsheetApp.getUi().alert('Siap. Isi Nama proyek & daftar segmen di sheet "Pengaturan", lalu lakukan Deploy (lihat panduan).');
 }
@@ -195,6 +198,8 @@ function sheetData_() {
     sh = ss.insertSheet(SH_DATA, 0);
     sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#0d3b66').setFontColor('#ffffff');
     sh.setFrozenRows(1);
+  } else if (sh.getRange(1, HEAD.length).getValue() !== HEAD[HEAD.length - 1]) {
+    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#0d3b66').setFontColor('#ffffff');
   }
   return sh;
 }
@@ -267,4 +272,161 @@ function tulisSheet_(ss, nama, proyek, periode, head, rows, kaki, kolomTeks) {
   sh.getRange(5, 1, 1, w).setFontWeight('bold').setBackground('#0d3b66').setFontColor('#ffffff');
   sh.setFrozenRows(5);
   sh.getRange(semua.length, 1).setFontStyle('italic').setFontColor('#888888');
+}
+
+
+/* ===================== LAPORAN CUACA BULANAN (GRID 24 JAM) ===================== */
+const SH_BULANAN = 'Cuaca Bulanan', SH_SETLAP = 'Pengaturan Laporan';
+const WARNA = { Cerah: '#8EA9DB', Gerimis: '#00FFFF', Hujan: '#FF0000' };
+const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const SETLAP_AWAL = [
+  ['Judul', 'LAPORAN KONDISI CUACA HARIAN BULANAN'],
+  ['Project', 'Pembangunan Jalan KSPP Wanam - Muting Segmen II'],
+  ['Lokasi', 'Banamepe, Papua Selatan'],
+  ['Kontraktor', 'HK-NINDYA-BBA-MWP KSO'],
+  ['TTD1 Judul', 'Disetujui Oleh,'], ['TTD1 Jabatan', 'KOORDINATOR LAPANGAN'], ['TTD1 Instansi', 'PPK 1.5 PROVINSI PAPUA SELATAN'],
+  ['TTD1 Nama', 'FIKRI TRI OKTAVIANDI, A.Md'], ['TTD1 Keterangan', 'NIP. 19951024 202012 1 00 2'],
+  ['TTD2 Judul', 'Diperiksa Oleh,'], ['TTD2 Jabatan', 'TEAM TEKNIS'], ['TTD2 Instansi', 'SATKER P2JN PROVINSI PAPUA SELATAN'],
+  ['TTD2 Nama', 'RAHARDIKA SUGIPRATAMA, S.T'], ['TTD2 Keterangan', 'NIP. 19960510 202012 1 00 4'],
+  ['TTD3 Judul', 'Dibuat Oleh,'], ['TTD3 Jabatan', 'PENYEDIA JASA KONSTRUKSI :'], ['TTD3 Instansi', 'HK-NINDYA-BBA-MWP KSO'],
+  ['TTD3 Nama', 'MUHAMMAD RAMDAN NURSAMSI, S.T.'], ['TTD3 Keterangan', 'QUANTITY SURVEYOR'],
+];
+
+function setLaporan_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SH_SETLAP);
+  if (!sh) {
+    sh = ss.insertSheet(SH_SETLAP);
+    sh.getRange(1, 1, SETLAP_AWAL.length, 2).setValues(SETLAP_AWAL);
+    sh.getRange(1, 1, SETLAP_AWAL.length, 1).setFontWeight('bold');
+    sh.setColumnWidth(1, 160); sh.setColumnWidth(2, 380);
+  }
+  const o = {};
+  sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 2).getDisplayValues().forEach(r => { if (r[0]) o[r[0].trim()] = r[1]; });
+  return o;
+}
+
+// Golongan warna: Cerah/Berawan = CERAH, Gerimis/Hujan Ringan = GERIMIS, Hujan = HUJAN
+function golongan_(k) { return k === 'Hujan' ? 2 : (k === 'Gerimis' || k === 'Hujan Ringan') ? 1 : 0; }
+
+/** 24 kotak jam untuk satu hari. Kotak jam k = pukul (k-1):00 s/d k:00.
+ *  Laporan tanpa jam selesai berlaku sampai laporan berikutnya di lokasi yang sama, atau sampai akhir hari.
+ *  Satu kotak jadi HUJAN/GERIMIS kalau kondisi itu terjadi minimal 15 menit di jam tersebut. */
+function gridJam_(arr) {
+  const g = {};
+  arr.forEach(r => { const k = r.segmen + '|' + r.lokasi; (g[k] = g[k] || []).push(r); });
+  const iv = [[], [], []];
+  Object.keys(g).forEach(k => {
+    const a = g[k].filter(r => r.mulai).sort((x, y) => x.mulai.localeCompare(y.mulai));
+    a.forEach((r, i) => {
+      const s = menit_(r.mulai);
+      let e = menit_(r.selesai);
+      if (e == null) { const n = a.slice(i + 1).filter(x => x.mulai > r.mulai)[0]; e = n ? menit_(n.mulai) : 1440; }
+      if (e <= s) e = 1440;
+      iv[golongan_(r.kondisi)].push([s, e]);
+    });
+  });
+  const out = [];
+  for (let h = 0; h < 24; h++) {
+    const a = h * 60, b = a + 60;
+    const ov = iv.map(list => union_(list.map(([s, e]) => [Math.max(s, a), Math.min(e, b)]).filter(([s, e]) => e > s)));
+    out.push(ov[2] >= 15 ? 'Hujan' : ov[1] >= 15 ? 'Gerimis' : 'Cerah');
+  }
+  return out;
+}
+
+function buatCuacaBulanan() {
+  const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), tz = Session.getScriptTimeZone();
+  const def = Utilities.formatDate(new Date(), tz, 'MM/yyyy');
+  let r = ui.prompt('Bulan laporan (mm/yyyy)', 'Contoh: ' + def, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const m = (r.getResponseText().trim() || def).match(/^(\d{1,2})[\/.-](\d{4})$/);
+  if (!m || +m[1] < 1 || +m[1] > 12) { ui.alert('Format bulan salah. Contoh: ' + def); return; }
+  r = ui.prompt('Segmen', 'Kosongkan untuk semua segmen digabung', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const seg = r.getResponseText().trim();
+
+  const th = +m[2], bl = +m[1] - 1, jmlHari = new Date(th, bl + 1, 0).getDate();
+  const awal = th + '-' + ('0' + (bl + 1)).slice(-2) + '-01', akhir = awal.slice(0, 8) + ('0' + jmlHari).slice(-2);
+  const L = setLaporan_();
+  const data = bacaData_().filter(x => x.tanggal >= awal && x.tanggal <= akhir && (!seg || x.segmen.toLowerCase() === seg.toLowerCase()));
+  const per = {};
+  data.forEach(x => (per[x.tanggal] = per[x.tanggal] || []).push(x));
+
+  let sh = ss.getSheetByName(SH_BULANAN);
+  if (sh) ss.deleteSheet(sh);
+  sh = ss.insertSheet(SH_BULANAN);
+  const NC = 27, R0 = 10; // kolom A..AA, baris data mulai 10
+  sh.getRange(1, 1, 200, NC).setFontFamily('Calibri').setFontSize(11).setVerticalAlignment('middle');
+  sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 75); sh.setColumnWidth(3, 75);
+  for (let c = 4; c <= NC; c++) sh.setColumnWidth(c, 26);
+  sh.setHiddenGridlines(true);
+
+  // Kop
+  sh.getRange('A1').setValue(L['Judul'] || 'LAPORAN KONDISI CUACA HARIAN BULANAN').setFontWeight('bold').setFontSize(12);
+  const kop = [['BULAN & TAHUN', ': ' + BULAN_ID[bl] + ' ' + th], ['PROJECT', ': ' + (L['Project'] || '')],
+    ['LOKASI', ': ' + (L['Lokasi'] || '') + (seg ? ' (' + seg + ')' : '')], ['KONTRAKTOR', ': ' + (L['Kontraktor'] || '')]];
+  sh.getRange(3, 1, 4, 2).setValues(kop);
+  sh.getRange(3, 1, 4, 1).setFontWeight('bold');
+
+  // Header tabel
+  const hdr = sh.getRange(8, 1, 2, NC);
+  sh.getRange('A8:A9').merge().setValue('NO');
+  sh.getRange('B8:C9').merge().setValue('HARI / TANGGAL');
+  sh.getRange(8, 4, 1, 24).merge().setValue('JAM');
+  sh.getRange(9, 4, 1, 24).setValues([Array.from({ length: 24 }, (_, i) => i + 1)]);
+  hdr.setFontWeight('bold').setHorizontalAlignment('center').setBackground('#D9E1F2')
+    .setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(8, 1, 1, NC).setBorder(true, null, null, null, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+
+  // Isi hari
+  const nilai = [], warna = [], kosong = [];
+  for (let d = 1; d <= jmlHari; d++) {
+    const tgl = new Date(th, bl, d), iso = Utilities.formatDate(tgl, tz, 'yyyy-MM-dd');
+    const arr = per[iso] || [];
+    if (!arr.length) kosong.push(d);
+    const jam = gridJam_(arr);
+    nilai.push([d, HARI[tgl.getDay()].toUpperCase(), tgl]);
+    warna.push(['#EEF2F8', '#EEF2F8', '#EEF2F8'].concat(jam.map(k => WARNA[k])));
+  }
+  const isi = sh.getRange(R0, 1, jmlHari, NC);
+  sh.getRange(R0, 1, jmlHari, 3).setValues(nilai);
+  isi.setBackgrounds(warna).setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(R0, 1, jmlHari, 1).setHorizontalAlignment('center').setFontSize(9);
+  sh.getRange(R0, 2, jmlHari, 1).setFontSize(9);
+  sh.getRange(R0, 3, jmlHari, 1).setNumberFormat('m/d/yyyy').setHorizontalAlignment('right').setFontSize(9);
+  sh.setRowHeights(R0, jmlHari, 25);
+
+  // Legenda
+  let y = R0 + jmlHari + 1;
+  [['CERAH', WARNA.Cerah], ['GERIMIS', WARNA.Gerimis], ['HUJAN', WARNA.Hujan]].forEach(([t, w], i) => {
+    sh.getRange(y + i, 4, 1, 3).merge().setBackground(w).setBorder(true, true, true, true, null, null);
+    sh.getRange(y + i, 7).setValue(t).setFontWeight('bold');
+  });
+
+  // Tanda tangan
+  y += 5;
+  const blok = [[2, 7], [10, 18], [19, 27]];
+  blok.forEach(([c1, c2], i) => {
+    const p = 'TTD' + (i + 1) + ' ', w = c2 - c1 + 1;
+    const baris = [[L[p + 'Judul'], 0], [L[p + 'Jabatan'], 1], [L[p + 'Instansi'], 2], [L[p + 'Nama'], 7], [L[p + 'Keterangan'], 8]];
+    baris.forEach(([t, o]) => {
+      const rg = sh.getRange(y + o, c1, 1, w).merge().setValue(t || '').setHorizontalAlignment('center');
+      if (o === 7) rg.setFontWeight('bold').setFontLine('underline');
+    });
+  });
+  sh.getRange(y + 10, 1).setValue(WM).setFontSize(8).setFontStyle('italic').setFontColor('#999999');
+
+  SpreadsheetApp.flush();
+  ss.setActiveSheet(sh);
+  const id = ss.getId(), gid = sh.getSheetId();
+  const pdf = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=pdf&gid=' + gid +
+    '&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=UNDEFINED&top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4';
+  const xls = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx';
+  const info = kosong.length
+    ? '<p style="color:#b00">Tanggal tanpa laporan (terisi CERAH, mohon dicek): ' + kosong.join(', ') + '</p>' : '<p>Semua tanggal ada laporannya.</p>';
+  const btn = (u, t) => '<a href="' + u + '" target="_blank" style="display:inline-block;margin:4px 6px 0 0;background:#0d3b66;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none">' + t + '</a>';
+  ui.showModalDialog(HtmlService.createHtmlOutput('<div style="font:14px sans-serif">' + data.length + ' laporan diolah untuk ' + BULAN_ID[bl] + ' ' + th + '.' + info +
+    btn(pdf, 'Download PDF') + btn(xls, 'Download Excel') +
+    '<p style="color:#666;font-size:12px">Excel berisi semua sheet; laporan ada di sheet "Cuaca Bulanan".</p></div>').setWidth(440).setHeight(230), 'Laporan Cuaca Bulanan siap');
 }
