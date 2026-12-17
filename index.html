@@ -65,18 +65,20 @@ footer{text-align:center;padding:0 0 24px}
   <div class="card">
     <div class="grid">
       <div class="full"><label for="nama">Nama pelapor</label><input id="nama" autocomplete="name" placeholder="Nama lengkap Anda"></div>
-      <div><label for="segSel">Segmen</label><select id="segSel"><option value="">Memuat…</option></select><input id="segmen" placeholder="Ketik nama segmen" hidden style="margin-top:6px"></div>
+      <div><label for="segSel">Segmen</label><select id="segSel"><option value="">Memuat daftar segmen…</option></select></div>
       <div><label for="lokasi">Lokasi / STA</label><input id="lokasi" placeholder="mis. STA 12+300"></div>
     </div>
   </div>
 
   <div class="card" id="fotoCard">
+    <div class="hint">📍 Setelah jepret, foto akan <b>ditempeli koordinat GPS dan logo Penyedia Jasa</b>. Tunggu sampai muncul tulisan <b>"Foto siap"</b> (beberapa detik), baru tekan <b>Kirim</b>.</div>
     <div class="foto">
       <img id="fotoPrev" alt="">
       <div>
         <button type="button" class="btn" id="fotoBtn" style="background:var(--sky);color:#fff">Ambil Foto</button>
         <input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
-        <div class="small" id="fotoTxt" style="margin-top:6px">Foto kondisi lapangan atau selfie. Foto diberi cap koordinat dan logo proyek, hanya bisa dilihat admin proyek.</div>
+        <div class="small" id="fotoTxt" style="margin-top:6px">Foto kondisi lapangan atau selfie. Hanya bisa dilihat admin proyek.</div>
+        <div class="small" id="logoTxt">Memuat logo…</div>
       </div>
     </div>
     <div class="cam" id="cam" hidden>
@@ -235,18 +237,16 @@ function applyMode(){
   if(!s&&!state.rows.length){state.rows=[{tanggal:today(),kondisi:'Cerah',mulai:nowHM(),selesai:'',manual:true}];renderRows()}
 }
 function reparse(){const manual=state.rows.filter(r=>r.manual);state.rows=[...parseTeks(state.teks).rows,...manual];renderRows()}
-for(const k of['nama','segmen','lokasi','catatan'])$(k).addEventListener('input',e=>{state[k]=e.target.value;if(k!=='catatan')LS.set('lc_'+k,e.target.value)});
-for(const k of['nama','segmen','lokasi'])$(k).value=state[k];
-const LAIN='__lain__';
+for(const k of['nama','lokasi','catatan'])$(k).addEventListener('input',e=>{state[k]=e.target.value;if(k!=='catatan')LS.set('lc_'+k,e.target.value)});
+for(const k of['nama','lokasi'])$(k).value=state[k];
 function isiSegmen(list){
   const sel=$('segSel');
-  sel.innerHTML='<option value="">Pilih segmen</option>'+list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')+`<option value="${LAIN}">Lainnya (ketik)</option>`;
-  if(state.segmen&&list.includes(state.segmen)){sel.value=state.segmen;$('segmen').hidden=true}
-  else if(state.segmen){sel.value=LAIN;$('segmen').hidden=false}
-  else{sel.value='';$('segmen').hidden=true}
+  if(!list.length){sel.innerHTML='<option value="">Daftar segmen belum diisi admin</option>';state.segmen='';return}
+  sel.innerHTML='<option value="">Pilih segmen</option>'+list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  if(!list.includes(state.segmen))state.segmen='';
+  sel.value=state.segmen;
 }
-$('segSel').addEventListener('change',e=>{const v=e.target.value;if(v===LAIN){$('segmen').hidden=false;$('segmen').value='';state.segmen='';$('segmen').focus()}else{$('segmen').hidden=true;state.segmen=v;$('segmen').value=v}LS.set('lc_segmen',state.segmen)});
-isiSegmen([]);
+$('segSel').addEventListener('change',e=>{state.segmen=e.target.value;LS.set('lc_segmen',state.segmen)});
 $('nama').addEventListener('change',muatHariIni);
 let pt;$('teks').addEventListener('input',e=>{state.teks=e.target.value;clearTimeout(pt);pt=setTimeout(reparse,700)});
 $('rows').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const row=e.target.closest('.erow'),i=+row.dataset.i;state.rows[i][f]=e.target.value;state.rows[i].manual=true;if(f==='kondisi')row.style.borderLeftColor=KCOL[kIdx(e.target.value)]});
@@ -259,7 +259,14 @@ $('mKetik').onclick=()=>{state.mode='ketik';applyMode()};
    Logo diambil dari file logo.png yang di-upload di repo GitHub yang sama (kalau ada). */
 const TAMPILKAN_WAKTU=false; // ganti true kalau cap foto juga mau menampilkan tanggal & jam
 const MAKS_PX=1280;
-const logo=new Image();let logoOk=false;logo.onload=()=>{logoOk=true};logo.src='logo.png';
+let logo=null,logoOk=false;
+const muatLogo=(async()=>{
+  for(const n of['logo.png','logo.PNG','Logo.png','LOGO.png','LOGO.PNG','logo.jpg','logo.jpeg','logo.JPG','Logo.jpg']){
+    const ok=await new Promise(r=>{const im=new Image();im.onload=()=>{logo=im;r(true)};im.onerror=()=>r(false);im.src=n+'?v=2'});
+    if(ok){logoOk=true;$('logoTxt').textContent='✔ Logo Penyedia Jasa siap ditempel.';$('logoTxt').style.color='var(--ok)';return}
+  }
+  $('logoTxt').textContent='⚠ Logo belum ditemukan. Admin: upload file logo.png ke repo GitHub.';$('logoTxt').style.color='var(--bad)';
+})();
 let gps=null,gpsMinta=null;
 function cariGPS(){
   if(!navigator.geolocation){$('gpsTxt').textContent='GPS tidak didukung HP ini.';return Promise.resolve(null)}
@@ -269,7 +276,7 @@ function cariGPS(){
     {enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
 }
 function salin(c){const d=document.createElement('canvas');d.width=c.width;d.height=c.height;d.getContext('2d').drawImage(c,0,0);return d}
-function cap(c){try{return capInti(salin(c),logoOk)}catch(e){return capInti(salin(c),false)}}
+async function cap(c){await muatLogo;try{return capInti(salin(c),logoOk)}catch(e){return capInti(salin(c),false)}}
 function capInti(c,pakaiLogo){
   const x=c.getContext('2d'),W=c.width,H=c.height,band=Math.max(64,Math.round(Math.min(W,H)*.17)),pad=Math.round(band*.12);
   x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,H-band,W,band);
@@ -285,10 +292,12 @@ function capInti(c,pakaiLogo){
   return c.toDataURL('image/jpeg',.78);
 }
 function keCanvas(src,w,h,cermin){const k=Math.min(1,MAKS_PX/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');if(cermin){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(src,0,0,c.width,c.height);return c}
-function kecilkan(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=async()=>{const c=keCanvas(img,img.width,img.height,false);URL.revokeObjectURL(u);await cariGPS();ok(cap(c))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
+function kecilkan(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=async()=>{const c=keCanvas(img,img.width,img.height,false);URL.revokeObjectURL(u);await cariGPS();ok(await cap(c))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
 let stream=null,hadap='environment';
 function tutupCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true}
-function pasangFoto(url){state.foto=url;$('fotoPrev').src=url;$('fotoTxt').textContent='Foto siap. Tekan "Ambil Foto" lagi untuk mengulang.'}
+let prosesFoto=false;
+function kunciKirim(on){prosesFoto=on;$('kirim').disabled=on;$('kirim').textContent=on?'Tunggu, foto sedang diproses…':'Kirim laporan'}
+function pasangFoto(url){kunciKirim(false);state.foto=url;$('fotoPrev').src=url;$('fotoTxt').textContent='Foto siap. Tekan "Ambil Foto" lagi untuk mengulang.'}
 async function bukaCam(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:hadap},width:{ideal:1920},height:{ideal:1080}},audio:false});
@@ -302,9 +311,9 @@ $('fotoBtn').onclick=async()=>{
 };
 $('balikCam').onclick=async()=>{hadap=hadap==='user'?'environment':'user';try{await bukaCam()}catch(e){hadap=hadap==='user'?'environment':'user'}};
 $('batalCam').onclick=tutupCam;
-$('jepret').onclick=async()=>{const v=$('vid');if(!v.videoWidth)return;const c=keCanvas(v,v.videoWidth,v.videoHeight,hadap==='user');tutupCam();$('fotoTxt').textContent='Memberi cap lokasi…';if(!gps)await cariGPS();pasangFoto(cap(c))};
+$('jepret').onclick=async()=>{const v=$('vid');if(!v.videoWidth)return;const c=keCanvas(v,v.videoWidth,v.videoHeight,hadap==='user');tutupCam();kunciKirim(true);$('fotoTxt').textContent='Menempel koordinat & logo… mohon tunggu';try{if(!gps)await cariGPS();pasangFoto(await cap(c))}catch(e){kunciKirim(false);$('fotoTxt').textContent='Foto gagal diproses, coba jepret lagi.'}};
 $('fotoPrev').onclick=()=>{if(state.foto){const w=window.open();if(w)w.document.write('<img src="'+state.foto+'" style="max-width:100%">')}};
-$('fotoIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{pasangFoto(await kecilkan(f))}catch(err){$('fotoTxt').textContent='Foto gagal dibaca, coba lagi.'}e.target.value=''});
+$('fotoIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;kunciKirim(true);$('fotoTxt').textContent='Menempel koordinat & logo… mohon tunggu';try{pasangFoto(await kecilkan(f))}catch(err){kunciKirim(false);$('fotoTxt').textContent='Foto gagal dibaca, coba lagi.'}e.target.value=''});
 
 /* rekam suara langsung (Web Speech API)
    Chrome HP berhenti sendiri setiap ada jeda, jadi selama tombol belum ditekan lagi,
@@ -333,6 +342,7 @@ function showAntrian(){const a=antrian();$('antrianBox').hidden=!a.length;$('ant
 async function kirimAntrian(){const a=antrian();if(!a.length)return;const sisa=[];for(const p of a){try{await run('kirim',p)}catch(e){if(/wajib|belum|Belum ada/.test(e&&e.message||''))continue;sisa.push(p)}}LS.set('lc_antrian',sisa);showAntrian();if(!sisa.length){msg('Kiriman tertunda sudah terkirim.','ok');muatHariIni()}}
 $('ulang').onclick=kirimAntrian;addEventListener('online',kirimAntrian);
 $('kirim').onclick=async()=>{
+  if(prosesFoto){msg('Tunggu, foto masih diproses.','err');return}
   if(!state.nama.trim()){msg('Isi nama pelapor dulu.','err');$('nama').focus();return}
   if(!state.segmen.trim()){msg('Pilih segmen dulu.','err');$('segSel').focus();return}
   if(cfg.wajibFoto&&!state.foto){msg('Ambil foto dulu.','err');$('fotoCard').scrollIntoView({behavior:'smooth'});return}
@@ -353,7 +363,7 @@ async function muatHariIni(){
     $('mineEmpty').hidden=list.length>0}catch(e){}
 }
 renderRows();applyMode();showAntrian();
-run('getConfig').then(c=>{if(c.error)throw 0;cfg=c;if(c.proyek)$('proyek').textContent=c.proyek;isiSegmen(c.segmen||[]);kirimAntrian()}).catch(e=>{if(e&&e.message==='URL_BELUM_DIISI')msg('Admin: URL Apps Script belum diisi di file index.html.','err')});
+run('getConfig').then(c=>{if(c.error)throw 0;cfg=c;if(c.proyek)$('proyek').textContent=c.proyek;isiSegmen(c.segmen||[]);kirimAntrian()}).catch(e=>{$('segSel').innerHTML='<option value="">Gagal memuat segmen</option>';msg(e&&e.message==='URL_BELUM_DIISI'?'Admin: URL Apps Script belum diisi di file index.html.':'Gagal tersambung ke Google Sheet. Cek sinyal, atau URL /exec & akses "Siapa saja".','err')});
 muatHariIni();
 }
 </script>
