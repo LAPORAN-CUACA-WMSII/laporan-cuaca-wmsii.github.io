@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laporan Cuaca Proyek</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef4fa,#08131f);--card:light-dark(#fff,#0f2236);--ink:light-dark(#0b1f33,#e6eef7);--mute:light-dark(#506579,#9db1c5);--line:light-dark(#d3dfeb,#22405e);--sky:#0d3b66;--sun:#ffc93c;--bad:#c62828;--ok:#1b7f4b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h3{line-height:1.1;margin:0}
+input,select,textarea,button{font:inherit;font-size:16px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+textarea{min-height:96px;resize:vertical}
+button,.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;cursor:pointer;background:var(--line);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.small{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+header{background:var(--sky);color:#fff;padding:20px 0 18px}
+header h1{font-size:clamp(28px,7vw,40px);font-weight:800}
+header p{margin:4px 0 0;color:#cfe0f1}
+main{padding:14px 0 30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid .full{grid-column:1/-1}
+.foto{display:flex;gap:12px;align-items:center}
+.foto img{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
+.foto .btn{background:var(--sky);color:#fff}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:12px}
+.mode button{background:transparent}.mode button.on{background:var(--card);box-shadow:0 1px 3px #0002}
+.hint{background:light-dark(#fff7dc,#2c2610);border:1px solid light-dark(#f0d98a,#5b4c1a);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.rowsHead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;gap:8px}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;border-left:8px solid #ffc93c}
+.erow label{font-size:12px;margin-bottom:2px}
+.erow .del{grid-column:2;justify-self:end;background:transparent;color:var(--bad);min-height:36px}
+.send{width:100%;min-height:56px;font-size:18px;background:var(--sun);color:#1a1300;margin-top:12px}
+.msg{margin-top:10px;font-weight:600}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.mine{list-style:none;margin:0;padding:0}.mine li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chip{padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700}
+footer{text-align:center;padding:0 0 24px}
+.mic{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 14px}
+#mic{width:128px;height:128px;border-radius:50%;background:var(--sky);color:#fff;box-shadow:0 8px 24px #0d3b6655}
+#mic svg{width:54px;height:54px}
+#mic.rec{background:var(--bad);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #c6282877}70%{box-shadow:0 0 0 22px #c6282800}100%{box-shadow:0 0 0 0 #c6282800}}
+#micState{font-weight:600;text-align:center}
+#partial{min-height:1.4em;color:var(--mute);font-style:italic;text-align:center}
+.cam{margin-top:12px}
+.cam video{width:100%;max-height:60vh;border-radius:14px;background:#000;transform:scaleX(-1);object-fit:cover}
+.camBtns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px}
+.jepret{background:var(--sun);color:#1a1300}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Laporan Cuaca Proyek</h1><p id="proyek">Catat cuaca di lokasi kerja Anda.</p></div></header>
+<main class="wrap">
+  <div class="card">
+    <div class="grid">
+      <div class="full"><label for="nama">Nama pelapor</label><input id="nama" autocomplete="name" placeholder="Nama lengkap Anda"></div>
+      <div><label for="segmen">Segmen</label><input id="segmen" list="segList" placeholder="Pilih segmen"><datalist id="segList"></datalist></div>
+      <div><label for="lokasi">Lokasi / STA</label><input id="lokasi" placeholder="mis. STA 12+300"></div>
+    </div>
+  </div>
+
+  <div class="card" id="fotoCard">
+    <div class="foto">
+      <img id="fotoPrev" alt="">
+      <div>
+        <button type="button" class="btn" id="fotoBtn" style="background:var(--sky);color:#fff">Ambil foto wajah</button>
+        <input type="file" id="fotoIn" accept="image/*" capture="user" hidden>
+        <div class="small" id="fotoTxt" style="margin-top:6px">Foto dari kamera depan dipakai sebagai bukti pelapor dan hanya bisa dilihat admin proyek.</div>
+      </div>
+    </div>
+    <div class="cam" id="cam" hidden>
+      <video id="vid" playsinline muted autoplay></video>
+      <div class="camBtns"><button type="button" id="batalCam">Batal</button><button type="button" id="jepret" class="jepret">Jepret</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="mode">
+      <button id="mSuara" class="on" type="button">Rekam suara</button>
+      <button id="mKetik" type="button">Ketik manual</button>
+    </div>
+    <div id="panelSuara">
+      <div class="mic" id="micBox">
+        <button id="mic" type="button" aria-label="Mulai rekam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+        <div id="micState">Tekan, lalu sebutkan cuacanya</div>
+        <div id="partial"></div>
+      </div>
+      <div class="hint" id="micHint" hidden>Tombol rekam tidak didukung browser ini. Tekan kotak di bawah, lalu tekan <b>ikon mikrofon 🎤 di keyboard HP</b>. Hasilnya sama.</div>
+      <label for="teks">Teks dari suara (bisa dikoreksi)</label>
+      <textarea id="teks" placeholder="Contoh: gerimis dari jam 7 sampai jam 9 pagi, lalu cerah jam 9 sampai jam 12"></textarea>
+      <div class="small">Tanggal otomatis hari ini. Ucapkan "kemarin" atau "tanggal 15" untuk hari lain. Kalau jam tidak disebut, dicatat jam saat ini.</div>
+    </div>
+    <div class="rowsHead"><h3>Yang akan dikirim</h3><button type="button" id="addRow">+ Tambah baris</button></div>
+    <div id="rows"></div>
+    <p class="small" id="rowsEmpty">Belum ada data. Rekam suara atau tambah baris.</p>
+    <label for="catatan">Catatan (opsional)</label>
+    <input id="catatan" placeholder="mis. galian dihentikan karena hujan">
+    <button class="send" id="kirim" type="button">Kirim laporan</button>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="hint" id="antrianBox" hidden style="margin-top:12px"><span id="antrianTxt"></span> <button type="button" id="ulang" style="min-height:36px">Kirim ulang</button></div>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:18px;margin-bottom:6px">Kiriman saya hari ini</h3>
+    <ul class="mine" id="mine"></ul>
+    <p class="small" id="mineEmpty">Belum ada kiriman hari ini.</p>
+  </div>
+</main>
+<footer class="small">Program Create By Ramdan · Business/Collab : 0821-2096-4478</footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KOND=['Cerah','Berawan','Gerimis','Hujan Ringan','Hujan'];
+const KCOL=['#ffc93c','#97a6b5','#8fd0f5','#3d8fe0','#0b2a63'];
+const RAIN=new Set(['Gerimis','Hujan Ringan','Hujan']);
+const NK={'Mendung':'Berawan','Hujan lebat':'Hujan'};
+const normDoc=d=>({id:d.id,...d.data(),...(NK[d.data().kondisi]?{kondisi:NK[d.data().kondisi]}:{})});
+const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const BULAN=['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+const WM='Program Create By Ramdan · Business/Collab : 0821-2096-4478';
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const today=()=>ymd(new Date());
+const nowHM=()=>{const d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())};
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const dmy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const hari=s=>s?HARI[pd(s).getDay()]:'';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toMin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+(m||0)};
+const fmtMin=m=>{m=Math.max(0,Math.min(1439,m));return p2(Math.floor(m/60))+':'+p2(m%60)};
+const kIdx=k=>Math.max(0,KOND.indexOf(k));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- Pembaca teks suara ---------- */
+const ANGKA=[['dua belas',12],['sebelas',11],['sepuluh',10],['sembilan',9],['delapan',8],['tujuh',7],['enam',6],['lima',5],['empat',4],['tiga',3],['dua',2],['satu',1],['nol',0]];
+const PER='(pagi|siang|sore|malam|subuh)';
+function conv(h,m,p){h=+h;m=+(m||0);
+  if(p==='siang'&&h<6)h+=12;
+  else if(p==='sore'&&h<12)h+=12;
+  else if(p==='malam'){if(h>=6&&h<12)h+=12;else if(h===12)h=0}
+  else if((p==='pagi'||p==='subuh')&&h===12)h=0;
+  return h*60+m}
+function parseTeks(raw){
+  let s=' '+String(raw||'').toLowerCase().replace(/\s+/g,' ')+' ';
+  for(const[w,n]of ANGKA)s=s.replace(new RegExp('\\b'+w+'\\b','g'),String(n));
+  let tanggal=today(),m;
+  const now=new Date();
+  if(m=s.match(/(\d{1,2})\s*[\/-]\s*(\d{1,2})\s*[\/-]\s*(\d{2,4})/)){
+    let y=+m[3];if(y<100)y+=2000;const d=new Date(y,m[2]-1,+m[1]);if(!isNaN(d))tanggal=ymd(d);s=s.replace(m[0],' ');
+  }else if(m=s.match(new RegExp('(?:tanggal|tgl\\.?)\\s*(\\d{1,2})(?:\\s+(?:bulan\\s+)?('+BULAN.join('|')+'|\\d{1,2}))?(?:\\s+(?:tahun\\s+)?(\\d{4}))?'))||s.match(new RegExp('(\\d{1,2})\\s+('+BULAN.join('|')+')(?:\\s+(?:tahun\\s+)?(\\d{4}))?'))){
+    let bl=m[2]?(isNaN(+m[2])?BULAN.indexOf(m[2]):(+m[2])-1):now.getMonth();
+    const y=m[3]?+m[3]:now.getFullYear();const d=new Date(y,bl,+m[1]);
+    if(!isNaN(d)&&+m[1]>=1&&+m[1]<=31)tanggal=ymd(d);s=s.replace(m[0],' ');
+  }else if(/\bkemarin\b/.test(s)){const d=new Date();d.setDate(d.getDate()-1);tanggal=ymd(d)}
+  s=s.replace(/\b(wit|wita|wib)\b/g,' ')
+     .replace(/setengah\s+(\d{1,2})/g,(x,h)=>((+h+23)%24)+'.30')
+     .replace(/(\d{1,2})\s*[:.]\s*(\d{2})/g,'$1.$2')
+     .replace(/(\d)\s*[-–—]\s*(\d)/g,'$1 sampai $2')
+     .replace(/\s(?:s\/d|s\.d\.?|sd|sampai dengan|hingga|sampe|sampai|[-–—])\s/g,' sampai ')
+     .replace(/hujan\s+(?:gerimis|rintik(?:-rintik)?)/g,'gerimis')
+     .replace(/rintik(?:-rintik)?/g,'gerimis')
+     .replace(/hujan\s+(?:ringan|kecil)/g,'hujanringan');
+  const ev=[];
+  const KR=/hujan\s*(?:lebat|deras|besar)|badai|hujanringan|gerimis|hujan|mendung|berawan|cerah|terang|panas/g;
+  while(m=KR.exec(s)){const w=m[0];const k=/lebat|deras|besar|badai/.test(w)?'Hujan':w==='hujanringan'?'Hujan Ringan':w==='gerimis'?'Gerimis':w==='hujan'?'Hujan':/mendung|berawan/.test(w)?'Berawan':'Cerah';ev.push({t:'K',i:m.index,k})}
+  const RR=new RegExp('(?:jam|pukul)?\\s*(\\d{1,2})(?:\\.(\\d{2}))?\\s*'+PER+'?\\s+sampai\\s+(?:(?:jam|pukul)?\\s*(\\d{1,2})(?:\\.(\\d{2}))?\\s*'+PER+'?|(sekarang|saat ini))','g');
+  const used=[];
+  while(m=RR.exec(s)){
+    if(+m[1]>24||(m[4]&&+m[4]>24))continue;
+    let a=conv(m[1],m[2],m[3]||(m[6]&&!m[3]?'':m[3]));let b;
+    if(m[7])b=toMin(nowHM());
+    else{
+      b=conv(m[4],m[5],m[6]||m[3]);
+      if(!m[3]&&m[6]){const a2=conv(m[1],m[2],m[6]);if(a2<=b)a=a2}
+      if(b<a&&+m[4]<12&&b+720>a)b+=720;
+    }
+    ev.push({t:'R',i:m.index,a,b});used.push([m.index,m.index+m[0].length]);
+  }
+  const SR=new RegExp('(?:mulai|sejak|dari)\\s+(?:jam|pukul)?\\s*(\\d{1,2})(?:\\.(\\d{2}))?\\s*'+PER+'?','g');
+  while(m=SR.exec(s)){if(used.some(([x,y])=>m.index>=x-6&&m.index<y))continue;if(+m[1]>24)continue;ev.push({t:'R',i:m.index,a:conv(m[1],m[2],m[3]),b:null})}
+  const JR=new RegExp('(?:jam|pukul)\\s*(\\d{1,2})(?:\\.(\\d{2}))?\\s*'+PER+'?','g');
+  while(m=JR.exec(s)){if(used.some(([x,y])=>m.index>=x&&m.index<y))continue;if(ev.some(e=>e.t==='R'&&Math.abs(e.i-m.index)<8))continue;if(+m[1]>24)continue;ev.push({t:'R',i:m.index,a:conv(m[1],m[2],m[3]),b:null})}
+  const NR=/sampai\s+(?:sekarang|saat ini)/g;
+  while(m=NR.exec(s)){if(used.some(([x,y])=>m.index>=x&&m.index<y))continue;ev.push({t:'R',i:m.index,a:null,b:toMin(nowHM())})}
+  ev.sort((x,y)=>x.i-y.i);
+  const rows=[];let pK=null,pR=null;
+  const mk=(k,r)=>{const prev=rows[rows.length-1]?.selesai||'';rows.push({tanggal,kondisi:k,mulai:r&&r.a!=null?fmtMin(r.a):(prev||(tanggal===today()&&!r?nowHM():'')),selesai:r&&r.b!=null?(r.b>=1440?'23:59':fmtMin(r.b)):''})};
+  for(const e of ev){
+    if(e.t==='K'){if(pR){mk(e.k,pR);pR=null}else{if(pK)mk(pK,null);pK=e.k}}
+    else{if(pK){mk(pK,e);pK=null}else pR=e}
+  }
+  if(pK)mk(pK,null);
+  return{tanggal,rows};
+}
+
+
+/* ====== GANTI BARIS INI dengan URL /exec dari Apps Script ====== */
+const API='https://script.google.com/macros/s/AKfycbyPbPpKCzGUssqJKHi0CQFsW7B0IvpY-IugwzQ__UHtTD6zx4Are63GULjl-ihV75eF/exec';
+/* ================================================================= */
+async function apiGet(params){const r=await fetch(API+'?'+new URLSearchParams(params));return r.json()}
+async function run(fn,...a){
+  if(!/^https:\/\/script\.google\.com\//.test(API))throw new Error('URL_BELUM_DIISI');
+  if(fn==='getConfig')return apiGet({action:'config'});
+  if(fn==='kirimanHariIni')return apiGet({action:'hariIni',nama:a[0],tanggal:a[1]});
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(a[0])});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'Gagal');return j;
+}
+let cfg={proyek:'',wajibFoto:true,segmen:[]};
+let state={mode:'suara',nama:LS.get('lc_nama',''),segmen:LS.get('lc_segmen',''),lokasi:LS.get('lc_lokasi',''),teks:'',catatan:'',rows:[],foto:''};
+
+function renderRows(){
+  $('rows').innerHTML=state.rows.map((r,i)=>`<div class="erow" style="border-left-color:${KCOL[kIdx(r.kondisi)]}" data-i="${i}">
+    <div><label>Tanggal</label><input type="date" data-f="tanggal" value="${esc(r.tanggal)}"></div>
+    <div><label>Kondisi</label><select data-f="kondisi">${KOND.map(k=>`<option${k===r.kondisi?' selected':''}>${k}</option>`).join('')}</select></div>
+    <div><label>Jam mulai</label><input type="time" data-f="mulai" value="${esc(r.mulai)}"></div>
+    <div><label>Jam selesai</label><input type="time" data-f="selesai" value="${esc(r.selesai)}"></div>
+    <button type="button" class="del">Hapus baris</button></div>`).join('');
+  $('rowsEmpty').hidden=state.rows.length>0;
+}
+function applyMode(){
+  const s=state.mode==='suara';$('mSuara').classList.toggle('on',s);$('mKetik').classList.toggle('on',!s);$('panelSuara').hidden=!s;
+  if(!s&&!state.rows.length){state.rows=[{tanggal:today(),kondisi:'Cerah',mulai:nowHM(),selesai:'',manual:true}];renderRows()}
+}
+function reparse(){const manual=state.rows.filter(r=>r.manual);state.rows=[...parseTeks(state.teks).rows,...manual];renderRows()}
+for(const k of['nama','segmen','lokasi','catatan'])$(k).addEventListener('input',e=>{state[k]=e.target.value;if(k!=='catatan')LS.set('lc_'+k,e.target.value)});
+for(const k of['nama','segmen','lokasi'])$(k).value=state[k];
+$('nama').addEventListener('change',muatHariIni);
+let pt;$('teks').addEventListener('input',e=>{state.teks=e.target.value;clearTimeout(pt);pt=setTimeout(reparse,700)});
+$('rows').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const row=e.target.closest('.erow'),i=+row.dataset.i;state.rows[i][f]=e.target.value;state.rows[i].manual=true;if(f==='kondisi')row.style.borderLeftColor=KCOL[kIdx(e.target.value)]});
+$('rows').addEventListener('click',e=>{if(!e.target.closest('.del'))return;state.rows.splice(+e.target.closest('.erow').dataset.i,1);renderRows()});
+$('addRow').onclick=()=>{const l=state.rows[state.rows.length-1];state.rows.push({tanggal:l?.tanggal||today(),kondisi:'Cerah',mulai:l?.selesai||nowHM(),selesai:'',manual:true});renderRows()};
+$('mSuara').onclick=()=>{state.mode='suara';applyMode()};
+$('mKetik').onclick=()=>{state.mode='ketik';applyMode()};
+
+/* foto wajah: kamera depan lewat kamera bawaan HP, diperkecil sebelum dikirim */
+function kecilkan(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,640/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
+let stream=null;
+function tutupCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true}
+function pasangFoto(url){state.foto=url;$('fotoPrev').src=url;$('fotoTxt').textContent='Foto siap. Tekan tombol lagi untuk mengulang.'}
+$('fotoBtn').onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia){$('fotoIn').click();return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280}},audio:false});$('vid').srcObject=stream;$('cam').hidden=false;$('cam').scrollIntoView({behavior:'smooth',block:'center'})}
+  catch(e){$('fotoIn').click()}
+};
+$('batalCam').onclick=tutupCam;
+$('jepret').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);const x=c.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(v,0,0,c.width,c.height);pasangFoto(c.toDataURL('image/jpeg',.7));tutupCam()};
+$('fotoIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{pasangFoto(await kecilkan(f))}catch(err){$('fotoTxt').textContent='Foto gagal dibaca, coba lagi.'}e.target.value=''});
+
+/* rekam suara langsung (Web Speech API) */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
+function micUI(){$('mic').classList.toggle('rec',listening);$('micState').textContent=listening?'Merekam… tekan lagi kalau sudah selesai':'Tekan, lalu sebutkan cuacanya';$('mic').setAttribute('aria-label',listening?'Selesai rekam':'Mulai rekam')}
+function noMic(t){$('micBox').hidden=true;$('micHint').hidden=false;if(t)$('micHint').firstChild.textContent=t+' '}
+if(!SR)noMic();
+$('mic').onclick=()=>{
+  if(listening){rec&&rec.stop();return}
+  rec=new SR();rec.lang='id-ID';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let sem='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){state.teks=(state.teks?state.teks.trim()+' ':'')+r[0].transcript.trim();$('teks').value=state.teks;reparse()}else sem+=r[0].transcript}$('partial').textContent=sem};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')noMic('Izin mikrofon ditolak. Izinkan mikrofon di setelan browser, atau');else if(e.error==='network')$('micState').textContent='Perlu sinyal internet untuk rekam suara. Coba lagi.';else if(e.error==='no-speech')$('micState').textContent='Suara tidak terdengar, coba lagi.'};
+  rec.onend=()=>{listening=false;micUI();$('partial').textContent='';reparse()};
+  try{rec.start();listening=true;micUI()}catch(e){noMic()}
+};
+
+/* kirim + antrian kalau sinyal putus */
+const msg=(t,c)=>{$('msg').textContent=t;$('msg').className='msg '+(c||'')};
+const antrian=()=>LS.get('lc_antrian',[]);
+function showAntrian(){const a=antrian();$('antrianBox').hidden=!a.length;$('antrianTxt').textContent=a.length+' kiriman belum terkirim (sinyal). Tersimpan di HP ini.'}
+async function kirimAntrian(){const a=antrian();if(!a.length)return;const sisa=[];for(const p of a){try{await run('kirim',p)}catch(e){if(/wajib|belum|Belum ada/.test(e&&e.message||''))continue;sisa.push(p)}}LS.set('lc_antrian',sisa);showAntrian();if(!sisa.length){msg('Kiriman tertunda sudah terkirim.','ok');muatHariIni()}}
+$('ulang').onclick=kirimAntrian;addEventListener('online',kirimAntrian);
+$('kirim').onclick=async()=>{
+  if(!state.nama.trim()){msg('Isi nama pelapor dulu.','err');$('nama').focus();return}
+  if(!state.segmen.trim()){msg('Isi segmen dulu.','err');$('segmen').focus();return}
+  if(cfg.wajibFoto&&!state.foto){msg('Ambil foto wajah dulu.','err');$('fotoCard').scrollIntoView({behavior:'smooth'});return}
+  const rows=state.rows.filter(r=>r.kondisi&&r.tanggal).map(r=>({tanggal:r.tanggal,kondisi:r.kondisi,mulai:r.mulai||'',selesai:r.selesai||''}));
+  if(!rows.length){msg('Belum ada kondisi cuaca. Rekam suara atau tambah baris.','err');return}
+  const p={kirimId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),nama:state.nama.trim(),segmen:state.segmen.trim(),lokasi:state.lokasi.trim(),teks:state.teks.trim(),catatan:state.catatan.trim(),rows,foto:state.foto};
+  $('kirim').disabled=true;msg('Mengirim…');
+  try{const r=await run('kirim',p);msg(r.n+' catatan cuaca terkirim. Terima kasih!','ok');muatHariIni()}
+  catch(e){const m=e&&e.message||'';if(/wajib|belum diisi|Belum ada/.test(m)){msg(m,'err');$('kirim').disabled=false;return}
+    LS.set('lc_antrian',[...antrian(),p]);showAntrian();msg('Belum terkirim (sinyal lemah). Disimpan di HP, kirim ulang nanti.','err')}
+  state.teks='';state.catatan='';state.rows=[];state.foto='';$('teks').value='';$('catatan').value='';$('fotoPrev').removeAttribute('src');$('fotoTxt').textContent='Ambil foto lagi untuk kiriman berikutnya.';renderRows();applyMode();$('kirim').disabled=false;
+};
+async function muatHariIni(){
+  if(!state.nama.trim())return;
+  try{const list=await run('kirimanHariIni',state.nama.trim(),today());
+    list.sort((a,b)=>(a.mulai||'').localeCompare(b.mulai||''));
+    $('mine').innerHTML=list.map(r=>`<li><span class="chip" style="background:${KCOL[kIdx(r.kondisi)]};color:${kIdx(r.kondisi)>2?'#fff':'#14202c'}">${esc(r.kondisi)}</span><b>${esc(r.mulai||'–')}${r.selesai?' – '+esc(r.selesai):''}</b><span class="small">${esc(r.segmen)}${r.lokasi?' · '+esc(r.lokasi):''}</span></li>`).join('');
+    $('mineEmpty').hidden=list.length>0}catch(e){}
+}
+renderRows();applyMode();showAntrian();
+run('getConfig').then(c=>{if(c.error)throw 0;cfg=c;if(c.proyek)$('proyek').textContent=c.proyek;$('segList').innerHTML=(c.segmen||[]).map(s=>`<option value="${esc(s)}">`).join('');kirimAntrian()}).catch(e=>{if(e&&e.message==='URL_BELUM_DIISI')msg('Admin: URL Apps Script belum diisi di file index.html.','err')});
+muatHariIni();
+}
+</script>
+</body>
+</html>
