@@ -278,18 +278,31 @@ function cariGPS(){
 function salin(c){const d=document.createElement('canvas');d.width=c.width;d.height=c.height;d.getContext('2d').drawImage(c,0,0);return d}
 async function cap(c){await muatLogo;try{return capInti(salin(c),logoOk)}catch(e){return capInti(salin(c),false)}}
 function capInti(c,pakaiLogo){
-  const x=c.getContext('2d'),W=c.width,H=c.height,band=Math.max(64,Math.round(Math.min(W,H)*.17)),pad=Math.round(band*.12);
-  x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,H-band,W,band);
-  let tx=pad;
-  if(pakaiLogo){const lh=band-pad*2,lw=Math.round(logo.width*lh/logo.height);x.drawImage(logo,pad,H-band+pad,lw,lh);tx=pad*2+lw}
+  const x=c.getContext('2d'),W=c.width,H=c.height,m=Math.round(Math.min(W,H)*.035);
+  /* 1) Logo di pojok kanan atas, tanpa latar (pakai bayangan tipis supaya tetap terbaca) */
+  if(pakaiLogo){
+    let lw=Math.min(W*(W<H?.55:.38),logo.width),lh=lw*logo.height/logo.width;
+    const maxH=H*(W<H?.09:.14);if(lh>maxH){lh=maxH;lw=lh*logo.width/logo.height}
+    x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=Math.round(m*.4);
+    x.drawImage(logo,W-m-lw,m,lw,lh);x.restore();
+  }
+  /* 2) Tulisan di pojok kiri bawah, dengan kotak hitam transparan seukuran tulisan saja */
   const baris=[cfg.proyek||'Laporan Cuaca Proyek',
-    gps?('Koordinat: '+gps.lat.toFixed(6)+', '+gps.lng.toFixed(6)+'  (±'+gps.acc+' m)'):'Koordinat: tidak tersedia',
+    gps?('Koordinat: '+gps.lat.toFixed(6)+', '+gps.lng.toFixed(6)+' (±'+gps.acc+' m)'):'Koordinat: tidak tersedia',
     [state.segmen,state.lokasi].filter(Boolean).join(' · ')];
   if(TAMPILKAN_WAKTU)baris.push(new Date().toLocaleString('id-ID'));
-  const isi=baris.filter(Boolean),fs=Math.round((band-pad*2)/(isi.length*1.25));
+  const fs=Math.max(14,Math.round(Math.min(W,H)*.033)),lh=Math.round(fs*1.3),pad=Math.round(fs*.6),maxW=W-m*2-pad*2;
+  const pecah=(t,bold)=>{x.font=(bold?'bold ':'')+fs+'px sans-serif';const out=[];let cur='';
+    for(const w of t.split(' ')){const coba=cur?cur+' '+w:w;if(x.measureText(coba).width>maxW&&cur){out.push(cur);cur=w}else cur=coba}
+    if(cur)out.push(cur);return out.map(t=>({t,bold}))};
+  const isi=baris.filter(Boolean).flatMap((t,i)=>pecah(t,i===0));
+  let lebar=0;isi.forEach(r=>{x.font=(r.bold?'bold ':'')+fs+'px sans-serif';lebar=Math.max(lebar,x.measureText(r.t).width)});
+  const bw=Math.ceil(lebar)+pad*2,bh=isi.length*lh+pad*2-Math.round(lh-fs),bx=m,by=H-m-bh;
+  x.fillStyle='rgba(0,0,0,.5)';
+  if(x.roundRect){x.beginPath();x.roundRect(bx,by,bw,bh,Math.round(pad*.6));x.fill()}else x.fillRect(bx,by,bw,bh);
   x.fillStyle='#fff';x.textBaseline='top';
-  isi.forEach((t,i)=>{x.font=(i===0?'bold ':'')+fs+'px sans-serif';x.fillText(t,tx,H-band+pad+i*fs*1.25,W-tx-pad)});
-  return c.toDataURL('image/jpeg',.78);
+  isi.forEach((r,i)=>{x.font=(r.bold?'bold ':'')+fs+'px sans-serif';x.fillText(r.t,bx+pad,by+pad+i*lh)});
+  return c.toDataURL('image/jpeg',.8);
 }
 function keCanvas(src,w,h,cermin){const k=Math.min(1,MAKS_PX/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');if(cermin){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(src,0,0,c.width,c.height);return c}
 function kecilkan(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=async()=>{const c=keCanvas(img,img.width,img.height,false);URL.revokeObjectURL(u);await cariGPS();ok(await cap(c))};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
