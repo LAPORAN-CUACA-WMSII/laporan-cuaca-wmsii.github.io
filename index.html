@@ -208,7 +208,7 @@ function parseTeks(raw){
 
 
 /* ====== GANTI BARIS INI dengan URL /exec dari Apps Script ====== */
-const API='TEMPEL_URL_EXEC_DI_SINI';
+const API='https://script.google.com/macros/s/AKfycbyPbPpKCzGUssqJKHi0CQFsW7B0IvpY-IugwzQ__UHtTD6zx4Are63GULjl-ihV75eF/exec';
 /* ================================================================= */
 async function apiGet(params){const r=await fetch(API+'?'+new URLSearchParams(params));return r.json()}
 async function run(fn,...a){
