@@ -90,7 +90,7 @@ footer{text-align:center;padding:0 0 24px}
     <div id="panelSuara">
       <div class="mic" id="micBox">
         <button id="mic" type="button" aria-label="Mulai rekam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
-        <div id="micState">Tekan, lalu sebutkan cuacanya</div>
+        <div id="micState">Tekan SEKALI, bicara, lalu tekan lagi kalau selesai</div>
         <div id="partial"></div>
       </div>
       <div class="hint" id="micHint" hidden>Tombol rekam tidak didukung browser ini. Tekan kotak di bawah, lalu tekan <b>ikon mikrofon 🎤 di keyboard HP</b>. Hasilnya sama.</div>
@@ -204,7 +204,7 @@ function parseTeks(raw){
 
 
 /* ====== GANTI BARIS INI dengan URL /exec dari Apps Script ====== */
-const API='https://script.google.com/macros/s/AKfycbyPbPpKCzGUssqJKHi0CQFsW7B0IvpY-IugwzQ__UHtTD6zx4Are63GULjl-ihV75eF/exec';
+const API='TEMPEL_URL_EXEC_DI_SINI';
 /* ================================================================= */
 async function apiGet(params){const r=await fetch(API+'?'+new URLSearchParams(params));return r.json()}
 async function run(fn,...a){
@@ -255,18 +255,24 @@ $('batalCam').onclick=tutupCam;
 $('jepret').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);const x=c.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(v,0,0,c.width,c.height);pasangFoto(c.toDataURL('image/jpeg',.7));tutupCam()};
 $('fotoIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{pasangFoto(await kecilkan(f))}catch(err){$('fotoTxt').textContent='Foto gagal dibaca, coba lagi.'}e.target.value=''});
 
-/* rekam suara langsung (Web Speech API) */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
-function micUI(){$('mic').classList.toggle('rec',listening);$('micState').textContent=listening?'Merekam… tekan lagi kalau sudah selesai':'Tekan, lalu sebutkan cuacanya';$('mic').setAttribute('aria-label',listening?'Selesai rekam':'Mulai rekam')}
-function noMic(t){$('micBox').hidden=true;$('micHint').hidden=false;if(t)$('micHint').firstChild.textContent=t+' '}
+/* rekam suara langsung (Web Speech API)
+   Chrome HP berhenti sendiri setiap ada jeda, jadi selama tombol belum ditekan lagi,
+   perekaman disambung otomatis. Berhenti sendiri setelah 3 menit sebagai pengaman. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mau=false,batas=null;
+function micUI(){$('mic').classList.toggle('rec',mau);$('micState').textContent=mau?'Merekam… silakan bicara. Tekan lagi kalau SUDAH SELESAI':'Tekan SEKALI, bicara, lalu tekan lagi kalau selesai';$('mic').setAttribute('aria-label',mau?'Selesai rekam':'Mulai rekam')}
+function noMic(t){mau=false;$('micBox').hidden=true;$('micHint').hidden=false;if(t)$('micHint').firstChild.textContent=t+' '}
+function berhenti(){mau=false;clearTimeout(batas);try{rec&&rec.stop()}catch(e){}micUI();$('partial').textContent='';reparse()}
+function mulaiSesi(){
+  rec=new SR();rec.lang='id-ID';rec.continuous=false;rec.interimResults=true;
+  rec.onresult=e=>{let sem='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const t=r[0].transcript.trim();if(t){state.teks=(state.teks?state.teks.trim()+' ':'')+t;$('teks').value=state.teks;reparse()}}else sem+=r[0].transcript}$('partial').textContent=sem};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){clearTimeout(batas);noMic('Izin mikrofon ditolak. Izinkan mikrofon di setelan browser, atau')}else if(e.error==='network'){berhenti();$('micState').textContent='Perlu sinyal internet untuk rekam suara. Coba lagi.'}};
+  rec.onend=()=>{$('partial').textContent='';if(mau){setTimeout(()=>{if(mau)try{mulaiSesi()}catch(e){berhenti()}},150)}};
+  rec.start();
+}
 if(!SR)noMic();
 $('mic').onclick=()=>{
-  if(listening){rec&&rec.stop();return}
-  rec=new SR();rec.lang='id-ID';rec.continuous=true;rec.interimResults=true;
-  rec.onresult=e=>{let sem='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){state.teks=(state.teks?state.teks.trim()+' ':'')+r[0].transcript.trim();$('teks').value=state.teks;reparse()}else sem+=r[0].transcript}$('partial').textContent=sem};
-  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')noMic('Izin mikrofon ditolak. Izinkan mikrofon di setelan browser, atau');else if(e.error==='network')$('micState').textContent='Perlu sinyal internet untuk rekam suara. Coba lagi.';else if(e.error==='no-speech')$('micState').textContent='Suara tidak terdengar, coba lagi.'};
-  rec.onend=()=>{listening=false;micUI();$('partial').textContent='';reparse()};
-  try{rec.start();listening=true;micUI()}catch(e){noMic()}
+  if(mau){berhenti();return}
+  try{mau=true;micUI();mulaiSesi();clearTimeout(batas);batas=setTimeout(berhenti,180000)}catch(e){noMic()}
 };
 
 /* kirim + antrian kalau sinyal putus */
